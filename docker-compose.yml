@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: foodi_pos_mysql
+    restart: always
+    environment:
+      MYSQL_DATABASE: foodi_pos
+      MYSQL_ROOT_PASSWORD: password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: foodi_pos_backend
+    restart: always
+    environment:
+      - DATABASE_URL=mysql+pymysql://root:password@db:3306/foodi_pos
+      - SECRET_KEY=39fca8b9ad43be293129e92b23a9d3e8e19b5b54b0351db8f8045fbcae3df2f2
+      - OTP_SIMULATION_MODE=True
+      - DEFAULT_ADMIN_PHONE=9876543210
+      - DEFAULT_ADMIN_OTP=123456
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: foodi_pos_frontend
+    restart: always
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql_data:
